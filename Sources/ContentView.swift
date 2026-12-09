@@ -5,8 +5,17 @@ struct KrknApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .preferredColorScheme(.light)
         }
     }
+}
+
+struct CaptchaChar: Identifiable {
+    let id = UUID()
+    let char: Character
+    let angle: Double
+    let offsetY: CGFloat
+    let fontSize: CGFloat
 }
 
 struct ContentView: View {
@@ -14,6 +23,7 @@ struct ContentView: View {
     @State private var login = ""
     @State private var password = ""
     @State private var captcha = ""
+    @State private var captchaChars: [CaptchaChar] = []
 
     var body: some View {
         ZStack {
@@ -21,9 +31,10 @@ struct ContentView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 20) {
-                Image(systemName: "lock.shield")
-                    .font(.system(size: 40))
-                    .foregroundColor(.black)
+                Image("AppLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 52)
                     .padding(.top, 8)
 
                 HStack(spacing: 0) {
@@ -32,7 +43,7 @@ struct ContentView: View {
                     } label: {
                         Text("Вход")
                             .font(.system(size: 16, weight: selectedTab == 0 ? .medium : .regular))
-                            .foregroundColor(selectedTab == 0 ? .black : .gray)
+                            .foregroundColor(selectedTab == 0 ? .black : Color(white: 0.6))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
                     }
@@ -42,7 +53,7 @@ struct ContentView: View {
                     } label: {
                         Text("Регистрация")
                             .font(.system(size: 16, weight: selectedTab == 1 ? .medium : .regular))
-                            .foregroundColor(selectedTab == 1 ? .black : .gray)
+                            .foregroundColor(selectedTab == 1 ? .black : Color(white: 0.6))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
                     }
@@ -55,46 +66,86 @@ struct ContentView: View {
                 )
 
                 VStack(spacing: 14) {
-                    TextField("Логин", text: $login)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .padding(.horizontal, 14)
-                        .frame(height: 48)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10)
-                                .stroke(Color.gray.opacity(0.25), lineWidth: 1)
+                    TextField(
+                        "",
+                        text: $login,
+                        prompt: Text("Логин").foregroundColor(Color(white: 0.55))
+                    )
+                    .foregroundColor(.black)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .padding(.horizontal, 14)
+                    .frame(height: 48)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10)
+                            .stroke(Color.gray.opacity(0.25), lineWidth: 1)
+                    )
+
+                    SecureField(
+                        "",
+                        text: $password,
+                        prompt: Text("Пароль").foregroundColor(Color(white: 0.55))
+                    )
+                    .foregroundColor(.black)
+                    .padding(.horizontal, 14)
+                    .frame(height: 48)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10)
+                            .stroke(Color.gray.opacity(0.25), lineWidth: 1)
+                    )
+
+                    // Случайная капча (нажмите на неё, чтобы обновить)
+                    ZStack {
+                        LinearGradient(
+                            colors: [Color(white: 0.50), Color(white: 0.30)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
                         )
 
-                    SecureField("Пароль", text: $password)
-                        .padding(.horizontal, 14)
-                        .frame(height: 48)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10)
-                                .stroke(Color.gray.opacity(0.25), lineWidth: 1)
-                        )
+                        HStack(spacing: 12) {
+                            ForEach(0..<14, id: \.self) { _ in
+                                Rectangle()
+                                    .fill(Color.black.opacity(0.08))
+                                    .frame(width: 4)
+                            }
+                        }
 
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(Color.gray.opacity(0.35))
-                        .frame(height: 100)
-                        .overlay(
-                            Text("CAPTCHA")
-                                .font(.title2.bold())
-                                .foregroundColor(.white.opacity(0.8))
-                        )
+                        HStack(spacing: 8) {
+                            ForEach(captchaChars) { item in
+                                Text(String(item.char))
+                                    .font(.system(size: item.fontSize, weight: .heavy))
+                                    .foregroundColor(Color.white.opacity(0.85))
+                                    .rotationEffect(.degrees(item.angle))
+                                    .offset(y: item.offsetY)
+                                    .shadow(color: .black.opacity(0.45), radius: 2, x: 2, y: 4)
+                            }
+                        }
+                    }
+                    .frame(height: 110)
+                    .frame(maxWidth: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .onTapGesture {
+                        regenerateCaptcha()
+                    }
 
-                    TextField("Введите капчу", text: $captcha)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .padding(.horizontal, 14)
-                        .frame(height: 48)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10)
-                                .stroke(Color.gray.opacity(0.25), lineWidth: 1)
-                        )
+                    TextField(
+                        "",
+                        text: $captcha,
+                        prompt: Text("Введите капчу").foregroundColor(Color(white: 0.55))
+                    )
+                    .foregroundColor(.black)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .padding(.horizontal, 14)
+                    .frame(height: 48)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10)
+                            .stroke(Color.gray.opacity(0.25), lineWidth: 1)
+                    )
                 }
 
                 Button {
-                    // Действие при нажатии
+                    regenerateCaptcha()
                 } label: {
                     Text(selectedTab == 0 ? "Войти" : "Зарегистрироваться")
                         .font(.system(size: 16, weight: .medium))
@@ -111,6 +162,23 @@ struct ContentView: View {
             .cornerRadius(16)
             .shadow(color: .black.opacity(0.08), radius: 14, x: 0, y: 4)
             .padding(.horizontal, 16)
+        }
+        .onAppear {
+            if captchaChars.isEmpty {
+                regenerateCaptcha()
+            }
+        }
+    }
+
+    private func regenerateCaptcha() {
+        let alphabet = Array("АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЭЮЯ")
+        captchaChars = (0..<7).map { _ in
+            CaptchaChar(
+                char: alphabet.randomElement()!,
+                angle: Double.random(in: -22...22),
+                offsetY: CGFloat.random(in: -12...12),
+                fontSize: CGFloat.random(in: 24...32)
+            )
         }
     }
 }
