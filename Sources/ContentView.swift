@@ -94,7 +94,6 @@ struct ContentView: View {
                             .stroke(Color.gray.opacity(0.25), lineWidth: 1)
                     )
 
-                    // Случайная капча (нажмите на неё, чтобы обновить)
                     ZStack {
                         LinearGradient(
                             colors: [Color(white: 0.50), Color(white: 0.30)],
